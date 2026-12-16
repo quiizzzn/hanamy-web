@@ -1,6 +1,6 @@
 ﻿; Установщик Hanamy Web. Собирается командой build.ps1 -Installer
 #define Name "Hanamy Web"
-#define Version "2.1.0"
+#define Version "2.1.1"
 
 [Setup]
 AppId={{7C0E6C0B-5B5E-4E0C-9C43-2B7B6A1D8F52}

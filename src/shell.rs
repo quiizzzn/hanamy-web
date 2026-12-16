@@ -452,6 +452,8 @@ unsafe fn create_dock() {
         s.panel = Some(View { window: panel, controller: None });
     });
     let _ = RegisterShellHookWindow(dock);
+    // Новое окно покажет себя само, когда загрузится страница.
+    SHOWN.set(true);
     arrange();
     load(dock, w!("https://scene.example/dock.html"));
     load(panel, w!("https://scene.example/panels.html"));
@@ -470,7 +472,9 @@ unsafe fn arrange() {
     } else {
         let _ = KillTimer(Some(h), TIMER_EDGE);
     }
-    SHOWN.set(true);
+    // Панель могла быть спрятана автоскрытием: без этого после его выключения она не вернётся.
+    EDGE_LEFT.set(0);
+    show_dock(true);
     reserve(h, &p);
     keep_place();
 }

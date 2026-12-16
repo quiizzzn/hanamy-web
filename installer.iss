@@ -1,6 +1,6 @@
 ﻿; Установщик Hanamy Web. Собирается командой build.ps1 -Installer
 #define Name "Hanamy Web"
-#define Version "1.0.0"
+#define Version "2.1.0"
 
 [Setup]
 AppId={{7C0E6C0B-5B5E-4E0C-9C43-2B7B6A1D8F52}
@@ -33,7 +33,7 @@ Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
 Name: "autostart"; Description: "Запускать вместе с Windows"
-Name: "wallpaper"; Description: "Поставить сакуру вместо обоев Windows (прежние вернутся при удалении)"
+Name: "wallpaper"; Description: "Поставить фон Hanamy вместо обоев Windows (прежние вернутся при удалении)"
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; Flags: unchecked
 
 [Files]
@@ -52,6 +52,7 @@ Filename: "{app}\HanamyWeb.exe"; Description: "Запустить {#Name}"; Flag
 
 [UninstallRun]
 Filename: "{app}\HanamyWeb.exe"; Parameters: "--quit"; RunOnceId: "quit"; Flags: runhidden
+Filename: "{app}\HanamyWeb.exe"; Parameters: "--taskbar reset"; RunOnceId: "taskbar"; Flags: runhidden
 Filename: "{app}\HanamyWeb.exe"; Parameters: "--wallpaper off"; RunOnceId: "wallpaper"; Flags: runhidden
 
 [Code]

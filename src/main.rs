@@ -1,10 +1,19 @@
 //! Hanamy Web: страница вместо обоев, ярлыки поверх неё, поиск по Ctrl+T.
 #![windows_subsystem = "windows"]
 
+mod apps;
+mod backs;
 mod desktop;
+mod lang;
+mod load;
 mod overview;
+mod preview;
+mod quick;
 mod search;
+mod settings;
+mod shell;
 mod system;
+mod tray;
 mod url;
 
 use desktop::{Desktop, IconHitTest};
@@ -36,6 +45,7 @@ const WM_WAKE: u32 = WM_APP + 5;
 const WM_MOVED: u32 = WM_APP + 6;
 const TIMER_STATE: usize = 1;
 const TIMER_MOVE: usize = 2;
+const TIMER_PANEL: usize = 3;
 const HK_NEW: i32 = 1;
 const HK_CLOSE: i32 = 2;
 const HK_EDIT: i32 = 3;
@@ -45,6 +55,7 @@ const MENU_OPEN: usize = 1;
 const MENU_EXIT: usize = 2;
 const MENU_AUTOSTART: usize = 3;
 const MENU_WALLPAPER: usize = 4;
+const MENU_TASKBAR: usize = 5;
 
 struct Tab {
     id: u32,
@@ -127,6 +138,8 @@ thread_local! {
     static TABS: RefCell<Vec<Tab>> = const { RefCell::new(Vec::new()) };
     static NEXT_ID: Cell<u32> = const { Cell::new(1) };
     static HOTKEYS: Cell<bool> = const { Cell::new(false) };
+    /// Как сейчас обрезано окно: None, если ещё никак, Some(None), если видно целиком.
+    static CLIP: Cell<Option<Option<RECT>>> = const { Cell::new(None) };
     static SCENE: RefCell<Option<Scene>> = const { RefCell::new(None) };
     /// Бездействие до заставки. HANAMY_IDLE задаёт своё число секунд.
     static IDLE_MS: u32 = std::env::var("HANAMY_IDLE").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(60).clamp(3, 86_400) * 1000;
@@ -159,8 +172,18 @@ unsafe fn run() -> AnyResult<()> {
                 PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0))?;
                 if let Ok(p) = process {
                     WaitForSingleObject(p, 8000);
+                    // Сторож панели выходит следом и отпускает файл программы.
+                    std::thread::sleep(std::time::Duration::from_millis(700));
                 }
             }
+            return Ok(());
+        }
+        ["--guard", pid] => {
+            tray::guard(pid.parse().unwrap_or(0));
+            return Ok(());
+        }
+        ["--taskbar", "reset"] => {
+            system::reset_taskbar();
             return Ok(());
         }
         ["--wallpaper", state] => {
@@ -242,6 +265,7 @@ unsafe fn run() -> AnyResult<()> {
     overview::create(inst, on_overview)?;
     tray(NIM_ADD);
     hide_taskbar_button(main);
+    shell::start(inst, &state.env);
     SetTimer(Some(main), TIMER_STATE, 1000, None);
     std::thread::spawn(|| unsafe { mouse_thread() });
     let focus = SetWinEventHook(
@@ -255,9 +279,15 @@ unsafe fn run() -> AnyResult<()> {
     );
     refresh_state();
 
+    shell::on_foreground();
+
     // Адреса в аргументах приходят при перезапуске вместе с Explorer.
-    for u in args.iter().filter_map(|a| url::to_url(a)) {
+    for u in args.iter().filter(|a| !a.starts_with("--")).filter_map(|a| url::to_url(a)) {
         open_tab(u);
+    }
+
+    if args.iter().any(|a| a == "--settings") {
+        settings::open(state.inst, &state.env);
     }
 
     let mut msg = MSG::default();
@@ -267,6 +297,7 @@ unsafe fn run() -> AnyResult<()> {
     }
 
     let _ = UnhookWinEvent(focus);
+    shell::stop();
     tray(NIM_DELETE);
     state.icons.release();
     let _ = DestroyWindow(host);
@@ -322,17 +353,16 @@ fn active_controller() -> Option<ICoreWebView2Controller> {
 
 unsafe fn open_tab(url: String) {
     let Some(app) = app() else { return };
-    let mut r = RECT::default();
-    let _ = GetClientRect(app.host, &mut r);
+    let r = desktop::page_area();
     let Ok(window) = CreateWindowExW(
         WINDOW_EX_STYLE(0),
         w!("HanamyWebHost"),
         None,
         WS_CHILD | WS_CLIPCHILDREN,
-        0,
-        0,
-        r.right,
-        r.bottom,
+        r.left,
+        r.top,
+        r.right - r.left,
+        r.bottom - r.top,
         Some(app.host),
         None,
         Some(app.inst),
@@ -589,18 +619,33 @@ unsafe fn start_scene() {
     }
 }
 
+/// Открывает страницам программы папку scene под адресом https://scene.example.
+unsafe fn map_scene(view: &ICoreWebView2) -> windows::core::Result<()> {
+    let folder = std::env::current_exe().unwrap_or_default().with_file_name("scene");
+    view.cast::<ICoreWebView2_3>()?.SetVirtualHostNameToFolderMapping(
+        w!("scene.example"),
+        &HSTRING::from(folder.as_os_str()),
+        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY,
+    )
+}
+
+/// Папка со своими фонами.
+unsafe fn map_backs(view: &ICoreWebView2) -> windows::core::Result<()> {
+    let _ = std::fs::create_dir_all(backs::dir());
+    view.cast::<ICoreWebView2_3>()?.SetVirtualHostNameToFolderMapping(
+        w!("backs.example"),
+        &HSTRING::from(backs::dir().as_os_str()),
+        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS,
+    )
+}
+
 unsafe fn setup_scene(window: HWND, c: &ICoreWebView2Controller, r: RECT) -> AnyResult<()> {
     c.SetBounds(r)?;
     // Иначе перед картинкой мелькнёт белый лист.
     c.cast::<ICoreWebView2Controller2>()?
         .SetDefaultBackgroundColor(COREWEBVIEW2_COLOR { A: 255, R: 16, G: 19, B: 26 })?;
     let view = c.CoreWebView2()?;
-    let folder = std::env::current_exe()?.with_file_name("scene");
-    view.cast::<ICoreWebView2_3>()?.SetVirtualHostNameToFolderMapping(
-        w!("scene.example"),
-        &HSTRING::from(folder.as_os_str()),
-        COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY,
-    )?;
+    map_scene(&view)?;
     let mut token = 0;
     view.add_NavigationCompleted(
         &NavigationCompletedEventHandler::create(Box::new(move |_, args| unsafe {
@@ -622,7 +667,10 @@ unsafe fn setup_scene(window: HWND, c: &ICoreWebView2Controller, r: RECT) -> Any
         })),
         &mut token,
     )?;
-    view.Navigate(w!("https://scene.example/index.html"))?;
+    map_backs(&view)?;
+    // Настройки идут в адресе, чтобы нужная картинка стояла с первого кадра.
+    let config: String = shell::config_json().bytes().map(|b| format!("%{b:02X}")).collect();
+    view.Navigate(&HSTRING::from(format!("https://scene.example/index.html#{config}")))?;
     Ok(())
 }
 
@@ -717,6 +765,7 @@ unsafe fn update_visibility() {
         });
     }
     let _ = ShowWindow(app.host, if empty && scene.is_none() { SW_HIDE } else { SW_SHOWNA });
+    clip_host();
 }
 
 /// Усыпляет скрытую страницу, если на ней не играет звук. Просыпается она сама при показе.
@@ -762,6 +811,7 @@ unsafe fn focus_page() {
 unsafe fn mouse_thread() {
     let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
     let inst = app().map(|a| a.inst);
+    let _keys = shell::watch_win_key();
     let Ok(_hook) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), inst, 0) else { return };
     let mut msg = MSG::default();
     while GetMessageW(&mut msg, None, 0, 0).0 > 0 {}
@@ -923,6 +973,8 @@ unsafe fn send_mouse(kind: &str, mut p: POINT, extra: &str) {
         let _ = c3.RasterizationScale(&mut scale);
     }
     let _ = ScreenToClient(app.host, &mut p);
+    let page = desktop::page_area();
+    (p.x, p.y) = (p.x - page.left, p.y - page.top);
     let css = |v: i32| v as f64 / (scale * zoom);
     let key = |k: VIRTUAL_KEY, bit: u32| if GetAsyncKeyState(k.0 as i32) < 0 { bit } else { 0 };
     let modifiers = key(VK_MENU, 1) | key(VK_CONTROL, 2) | key(VK_SHIFT, 8);
@@ -940,6 +992,7 @@ unsafe fn send_mouse(kind: &str, mut p: POINT, extra: &str) {
 
 unsafe extern "system" fn on_foreground(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
     refresh_state();
+    shell::on_foreground();
 }
 
 /// Горячие клавиши заняты, только пока активен рабочий стол:
@@ -1000,19 +1053,46 @@ unsafe fn is_maximized(h: HWND) -> bool {
         && r.bottom >= m.bottom
 }
 
+/// Полосу под панелью рисует сцена. Когда её нет или она спит под развёрнутым окном,
+/// полоса вырезается из окна, и там видны обои с той же картинкой.
+unsafe fn clip_host() {
+    let Some(app) = app() else { return };
+    let whole = scene_shown() && !COVERED.get();
+    let want = (!whole).then(|| unsafe { desktop::page_area() });
+    if CLIP.replace(Some(want)) == Some(want) {
+        return;
+    }
+    let region = want.map(|r| CreateRectRgn(r.left, r.top, r.right, r.bottom));
+    SetWindowRgn(app.host, region, true);
+}
+
+/// Настройки сменились: сцена перерисуется сразу, обои Windows получат ту же картинку.
+pub unsafe fn scene_changed(config: &str, picture: bool) {
+    if let Some(v) = SCENE.with_borrow(|s| s.as_ref().and_then(|s| s.controller.clone())).and_then(|c| c.CoreWebView2().ok()) {
+        let _ = v.PostWebMessageAsJson(&HSTRING::from(config));
+    }
+    if picture {
+        system::refresh_wallpaper();
+    }
+}
+
 unsafe fn relayout() {
     let Some(app) = app() else { return };
     app.desk.place(app.host);
     let mut r = RECT::default();
     let _ = GetClientRect(app.host, &mut r);
-    let mut tabs: Vec<_> = TABS.with_borrow(|t| t.iter().map(|t| (t.window, t.controller.clone())).collect());
-    tabs.extend(SCENE.with_borrow(|s| s.as_ref().map(|s| (s.window, s.controller.clone()))));
-    for (window, controller) in tabs {
-        let _ = SetWindowPos(window, None, 0, 0, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
+    let page = desktop::page_area();
+    let mut all: Vec<_> = TABS.with_borrow(|t| t.iter().map(|t| (t.window, t.controller.clone(), page)).collect());
+    // Сцена занимает весь экран и видна под панелью, страницы под неё не заходят.
+    all.extend(SCENE.with_borrow(|s| s.as_ref().map(|s| (s.window, s.controller.clone(), r))));
+    for (window, controller, r) in all {
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        let _ = SetWindowPos(window, None, r.left, r.top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
         if let Some(c) = controller {
-            let _ = c.SetBounds(r);
+            let _ = c.SetBounds(RECT { left: 0, top: 0, right: w, bottom: h });
         }
     }
+    clip_host();
 }
 
 /// Explorer перезапустился и унёс наши окна с собой: стартуем заново с теми же вкладками.
@@ -1056,6 +1136,7 @@ unsafe fn tray(action: NOTIFY_ICON_MESSAGE) {
 }
 
 unsafe fn quit() {
+    settings::close();
     let ids: Vec<u32> = TABS.with_borrow(|t| t.iter().map(|t| t.id).collect());
     for id in ids {
         close_tab(id);
@@ -1069,9 +1150,10 @@ unsafe fn tray_menu(main: HWND) {
     let _ = AppendMenuW(menu, MF_STRING, MENU_OPEN, w!("Новая вкладка"));
     let check = |on: bool| MF_STRING | if on { MF_CHECKED } else { MF_UNCHECKED };
     let (autostart, wallpaper) = (system::autostart(), system::wallpaper());
+    let _ = AppendMenuW(menu, MF_STRING, MENU_TASKBAR, w!("Оформление"));
     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
     let _ = AppendMenuW(menu, check(autostart), MENU_AUTOSTART, w!("Запускать вместе с Windows"));
-    let _ = AppendMenuW(menu, check(wallpaper), MENU_WALLPAPER, w!("Сакура вместо обоев Windows"));
+    let _ = AppendMenuW(menu, check(wallpaper), MENU_WALLPAPER, w!("Фон Hanamy вместо обоев Windows"));
     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
     let _ = AppendMenuW(menu, MF_STRING, MENU_EXIT, w!("Выход"));
     let mut p = POINT::default();
@@ -1081,6 +1163,11 @@ unsafe fn tray_menu(main: HWND) {
     let _ = DestroyMenu(menu);
     match picked.0 as usize {
         MENU_OPEN => open_search(false),
+        MENU_TASKBAR => {
+            if let Some(app) = app() {
+                settings::open(app.inst, &app.env);
+            }
+        }
         MENU_AUTOSTART => system::set_autostart(!autostart),
         MENU_WALLPAPER => system::set_wallpaper(!wallpaper),
         MENU_EXIT => quit(),
@@ -1108,6 +1195,10 @@ unsafe extern "system" fn main_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             _ => {}
         },
         WM_TIMER if wp.0 == TIMER_MOVE => on_move(),
+        WM_TIMER if wp.0 == TIMER_PANEL => {
+            let _ = KillTimer(Some(h), TIMER_PANEL);
+            shell::recover();
+        }
         WM_TIMER => refresh_state(),
         WM_BUTTON => on_button(wp.0, lp.0),
         // Движения копятся до тика таймера: странице хватает 60 в секунду.

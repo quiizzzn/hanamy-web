@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Hanamy Web, панель</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; -webkit-user-drag: none; }
+  body { font: 12px/1.3 var(--font); color: var(--text); text-shadow: var(--shade); display: flex; opacity: 0; }
+  body.ready { opacity: 1; }
+  /* Панель прижата к своему краю, остальное окно запас под подсказки и украшения. */
+  body[data-edge=bottom] { align-items: flex-end; } body[data-edge=top] { align-items: flex-start; }
+  body[data-edge=left] { justify-content: flex-start; } body[data-edge=right] { justify-content: flex-end; }
+  #bar { position: relative; display: flex; flex: none; margin: var(--margin); gap: 8px; }
+  .row #bar { width: calc(100% - 2 * var(--margin)); height: calc(var(--size) + 2 * var(--pad)); justify-content: center; }
+  .col #bar { height: calc(100% - 2 * var(--margin)); width: calc(var(--size) + 2 * var(--pad)); flex-direction: column; justify-content: center; }
+  .isle { position: relative; display: flex; align-items: center; gap: var(--gap); padding: 0 var(--pad); flex: none; border-radius: min(var(--radius), calc(var(--size) / 2 + var(--pad))); }
+  .col .isle { flex-direction: column; padding: var(--pad) 0; }
+  .isle::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--bg); opacity: var(--alpha); }
+  .isle::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: var(--border) solid var(--line); box-shadow: var(--glow); pointer-events: none; }
+  .isle > * { position: relative; z-index: 1; }
+  .isle > .decor { position: absolute; z-index: 2; pointer-events: none; top: -26px; }
+  .decor.a { left: 2px; } .decor.b { right: 2px; transform: scaleX(-1); }
+  .col .decor { display: none; }
+  /* Острова: значки по центру экрана, часы у дальнего края. */
+  .islands #side { position: absolute; } .row.islands #side { right: 0; height: 100%; } .col.islands #side { bottom: 0; width: 100%; }
+  .row.islands.start #bar, .row.bar.start #main, .row.flat.start #main { justify-content: flex-start; }
+  .col.islands.start #bar { justify-content: flex-start; }
+  /* Остальные формы: одна подложка на всё. */
+  .one #bar { gap: 0; } .one .isle { background: none; } .one .isle::before, .one .isle::after { display: none; }
+  .one #skin { display: block; position: absolute; inset: 0; padding: 0; } #skin { display: none; }
+  .one #skin::before, .one #skin::after { display: block; }
+  .bar #main, .flat #main { flex: 1; justify-content: center; }
+  .flat #skin { border-radius: 0; }
+  .row.dock { justify-content: center; } .col.dock { align-items: center; }
+  .row.dock #bar { width: auto; } .col.dock #bar { height: auto; }
+
+  .btn { border: 0; background: none; color: inherit; font: inherit; padding: 0; width: calc(var(--size) + 8px); height: calc(var(--size) + 8px); display: grid; place-items: center; border-radius: 9px; position: relative; flex: none; }
+  .btn:hover, .side-btn:hover { background: var(--tile); }
+  .btn:active { background: var(--tile2); }
+  .plate-circle .app .pic, .plate-square .app .pic { background: var(--plate); box-shadow: 0 0 0 3px var(--plate); border-radius: 8px; } .plate-circle .app .pic { border-radius: 50%; }
+  .pic { width: var(--size); height: var(--size); display: grid; place-items: center; transition: transform .16s cubic-bezier(.2, .9, .3, 1.4), filter .16s; opacity: var(--icon-alpha); }
+  .pic img { width: 82%; height: 82%; filter: var(--fx); pointer-events: none; } .pic svg { width: 84%; height: 84%; }
+  .glyph { font: calc(var(--size) * .56)/1 "Segoe Fluent Icons"; }
+  .hover-zoom .btn:hover .pic { transform: scale(1.22); } .hover-tilt .btn:hover .pic { transform: rotate(-12deg) scale(1.12); }
+  .hover-jump .btn:hover .pic { transform: translateY(-5px); } .top.hover-jump .btn:hover .pic { transform: translateY(5px); }
+  .hover-glow .btn:hover .pic { filter: drop-shadow(0 0 6px var(--dot)) drop-shadow(0 0 2px var(--dot)); }
+  .app::after { content: ""; position: absolute; background: var(--dot); opacity: 0; transition: width .16s, height .16s, opacity .16s; border-radius: 3px; bottom: 0; left: 50%; translate: -50% 0; width: 6px; height: 3px; }
+  .app.run::after { opacity: .75; } .app.on::after { opacity: 1; width: 16px; }
+  .dot-dot .app::after { width: 4px; height: 4px; border-radius: 50%; } .dot-dot .app.on::after { width: 6px; height: 6px; }
+  .dot-bar .app::after { width: 60%; height: 3px; } .dot-bar .app.on::after { width: 100%; box-shadow: 0 0 8px var(--dot); }
+  .dot-ring .app::after { inset: 0; translate: 0; left: 0; width: auto; height: auto; background: none; border: 1.5px solid var(--dot); border-radius: 9px; opacity: 0; } .dot-ring .app.run::after { opacity: .35; } .dot-ring .app.on::after { opacity: 1; width: auto; height: auto; }
+  .dot-none .app::after { display: none; }
+  .app.on { background: var(--tile); }
+  .app.flash .pic { animation: flash 1s ease-in-out infinite alternate; } .app.flash::after { opacity: 1; background: #ffb02e; }
+  @keyframes flash { to { transform: translateY(-4px); } }
+  .sep { width: 1px; height: 55%; background: var(--tile2); flex: none; margin: 0 3px; } .col .sep { height: 1px; width: 55%; margin: 3px 0; }
+  .side-btn { border: 0; background: none; color: inherit; font: inherit; border-radius: 8px; padding: 0 8px; min-width: 28px; height: min(100% - 8px, 40px); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .side-btn .g { font: 15px/1 "Segoe Fluent Icons"; }
+  .col .side-btn { height: auto; width: calc(100% - 6px); padding: 7px 0; flex-direction: column; }
+  #clock { flex-direction: column; gap: 0; align-items: flex-end; font-variant-numeric: tabular-nums; } .col #clock { align-items: center; font-size: 11px; }
+  #clock b { font-weight: 500; }
+  canvas { position: absolute; pointer-events: none; z-index: 3; inset: -20px 0 0; width: 100%; height: calc(100% + 20px); }
+  .top canvas { inset: 0; } .col canvas { inset: 0; height: 100%; }
+  #tip { position: absolute; z-index: 9; padding: 5px 10px; border-radius: 8px; background: #17132b; color: #fff; white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis; visibility: hidden; font: 12px/1.35 var(--font); }
+  .gone { display: none !important; }
+</style>
+<div id="bar">
+  <div class="isle" id="skin"></div>
+  <div class="isle" id="main"><button class="btn" id="start" data-tip="Пуск"></button><button class="btn" id="search" data-tip="Поиск"><span class="pic glyph">&#xE721;</span></button><button class="btn" id="view" data-tip="Все окна"><span class="pic glyph">&#xE7C4;</span></button><div class="sep"></div></div>
+  <div class="isle" id="side"><button class="side-btn" id="tray" data-tip="Скрытые значки"><span class="g">&#xE70E;</span></button><button class="side-btn" id="lang" data-tip="Сменить язык"></button><button class="side-btn" id="quick"><span class="g" id="net">&#xE774;</span><span class="g" id="vol">&#xE767;</span></button><button class="side-btn" id="clock"></button></div>
+  <canvas></canvas>
+</div>
+<div id="tip"></div>
+<script src="theme.js"></script>
+<script>
+const $ = s => document.querySelector(s), bar = $('#bar'), main = $('#main'), side = $('#side'), tip = $('#tip'), fall = new Fall($('canvas'));
+let c = full({}), apps = [], shown = [];
+
+function apply(cfg) {
+  c = full(cfg); vars(c);
+  const row = c.edge === 'bottom' || c.edge === 'top';
+  // Узкую высокую полосу рисунок не украшает, на ней остаётся градиент темы.
+  if (!row && SCENES[c.fill]) document.documentElement.style.setProperty('--bg', `linear-gradient(180deg,${c.c1},${c.c2})`);
+  document.body.dataset.edge = c.edge;
+  document.body.className = ['ready', row ? 'row' : 'col', c.edge, c.shape, c.align === 'start' ? 'start' : '', 'hover-' + c.hover, 'dot-' + c.dot, 'plate-' + c.plate, c.shape === 'islands' ? '' : 'one'].join(' ');
+  $('#start').innerHTML = `<span class="pic">${startSvg(c.start)}</span>`;
+  for (const k of ['search', 'view', 'tray', 'lang']) $('#' + k).classList.toggle('gone', !c[k]);
+  $('#quick').classList.toggle('gone', !c.sound);
+  document.querySelectorAll('.isle .decor').forEach(d => d.remove());
+  // Вверху украшения легли бы на кнопки развёрнутых окон, поэтому они только внизу.
+  if (DECOR[c.decor] && c.edge === 'bottom') for (const i of c.shape === 'islands' ? [main, side] : [$('#skin')]) {
+    i.insertAdjacentHTML('beforeend', decorSvg(c.decor)); i.lastChild.classList.add('a');
+    if (i !== side || i.clientWidth > 190) { i.insertAdjacentHTML('beforeend', decorSvg(c.decor)); i.lastChild.classList.add('b'); }
+  }
+  tick(); fit();
+}
+
+// Значков больше, чем места: уменьшаем их, а не режем.
+function fit() {
+  const row = document.body.classList.contains('row'), len = row ? 'offsetWidth' : 'offsetHeight';
+  document.documentElement.style.setProperty('--size', c.size + 'px');
+  for (let s = c.size; s > 14; s--) {
+    const inner = [...main.children].reduce((n, e) => n + (e.matches('.decor') ? 0 : e[len] + c.gap), 2 * c.pad);
+    const sides = c.shape === 'islands' && c.align !== 'start' ? 2 : 1;
+    if (inner + sides * (side[len] + 10) <= (row ? innerWidth : innerHeight) - 2 * c.margin) break;
+    document.documentElement.style.setProperty('--size', s - 1 + 'px');
+  }
+  // Толщина панели от этого не меняется.
+  bar.style[row ? 'height' : 'width'] = c.size + 2 * c.pad + 'px';
+  bar.style[row ? 'width' : 'height'] = '';
+  fall.set(c.fall, c.fallCount); region();
+}
+
+// Мышь ловит только то, что нарисовано, остальное окно пропускает её насквозь.
+function region() {
+  const extra = c.glow ? 14 : 8, out = [...document.querySelectorAll('.isle .decor')].map(d => d.getBoundingClientRect()).filter(r => r.width).map(r => [r.x, r.y, r.width, r.height]);
+  const isles = c.shape === 'islands' ? [main, side] : [bar];
+  for (const i of isles) { const r = i.getBoundingClientRect(); const e = { bottom: [0, extra, 0, 0], top: [0, 0, 0, extra], left: [0, 0, extra, 0], right: [extra, 0, 0, 0] }[c.edge], m = c.glow ? 12 : 1; out.push([r.x - e[0] - m, r.y - e[1] - m, r.width + e[0] + e[2] + 2 * m, r.height + e[1] + e[3] + 2 * m]); }
+  if (tip.style.visibility === 'visible') { const r = tip.getBoundingClientRect(); out.push([r.x, r.y, r.width, r.height]); }
+  say('region', out.map(r => r.map(v => v.toFixed(1)).join()).join(';'));
+}
+
+function drawApps(list) {
+  const old = new Map(shown.map(b => [b.dataset.key, b]));
+  shown = list.map(a => {
+    const b = old.get(a.k) || Object.assign(h('button', 'btn app', '<span class="pic"></span>'), { onclick: () => { hideTip(); say('app', b.dataset.key); } });
+    old.delete(a.k); b.dataset.key = a.k;
+    if (b.dataset.icon !== a.i) { b.dataset.icon = a.i; b.firstChild.innerHTML = a.i ? `<img alt="" src="${icon(a.i)}">` : `<b>${a.n[0] || '?'}</b>`; }
+    b.className = 'btn app' + (a.t.length ? ' run' : '') + (a.a ? ' on' : '') + (a.f ? ' flash' : '');
+    b.dataset.tip = a.t.length > 1 ? `${a.n}: окон ${a.t.length}` : a.t[0] || a.n;
+    b.onauxclick = e => { if (e.button === 1) say('app', a.k, 'new'); };
+    return b;
+  });
+  old.forEach(b => b.remove());
+  shown.forEach((b, i) => { const at = main.querySelectorAll('.app')[i]; if (at !== b) at ? at.before(b) : (main.querySelector('.decor') ? main.querySelector('.decor').before(b) : main.append(b)); });
+  if (list.length !== apps.length) fit();
+  apps = list; region();
+}
+
+// ---------------------------------------------------------------- часы и правая часть
+function tick() {
+  const d = new Date(), col = document.body.classList.contains('col'), o = { hour: '2-digit', minute: '2-digit' };
+  if (c.seconds) o.second = '2-digit';
+  const t = d.toLocaleTimeString('ru', o);
+  const html = `<b>${col ? t.split(':').join('<br>') : t}</b>` + (c.date ? `<span>${d.toLocaleDateString('ru', col ? { day: '2-digit', month: '2-digit' } : {})}</span>` : '');
+  const el = $('#clock');
+  if (el.innerHTML !== html) { const w = side.offsetWidth; el.innerHTML = html; el.dataset.tip = d.toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }); if (side.offsetWidth !== w) region(); }
+  clearTimeout(tick.t); tick.t = setTimeout(tick, (c.seconds ? 1000 : 60000) - Date.now() % (c.seconds ? 1000 : 60000) + 20);
+}
+
+// ---------------------------------------------------------------- подсказки
+let tipTimer;
+function showTip(b) {
+  if (!b.dataset.tip) return;
+  tip.textContent = b.dataset.tip;
+  const r = b.getBoundingClientRect(), i = bar.getBoundingClientRect(), t = tip.getBoundingClientRect(), mid = r.x + r.width / 2 - t.width / 2;
+  const x = { left: i.right + 4, right: i.x - t.width - 4 }[c.edge] ?? Math.max(4, Math.min(innerWidth - t.width - 4, mid));
+  const y = { bottom: i.y - t.height - 6, top: i.bottom + 6 }[c.edge] ?? r.y + r.height / 2 - t.height / 2;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px'; tip.style.visibility = 'visible'; region();
+}
+function hideTip() { clearTimeout(tipTimer); if (tip.style.visibility === 'visible') { tip.style.visibility = 'hidden'; region(); } }
+// У открытых программ вместо подсказки живые превью окон. Закрывает их сама программа, когда курсор уйдёт.
+let peeked = 0;
+const hex = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+function peek(b) {
+  const r = b.getBoundingClientRect(); peeked = Date.now();
+  say('peek', b.dataset.key, r.x, r.y, r.width, r.height, light(c.text) ? hex(c.c1, '#120d26', .78) : hex(c.c1, '#ffffff', .6), c.text, c.borderColor);
+}
+bar.onmouseover = e => {
+  const b = e.target.closest('[data-tip]'); hideTip(); if (!b) return;
+  tipTimer = b.matches('.run') ? setTimeout(peek, Date.now() - peeked < 1500 ? 90 : 350, b) : setTimeout(showTip, 450, b);
+};
+bar.onmouseleave = hideTip;
+
+// ---------------------------------------------------------------- нажатия
+const open = (kind, b) => { hideTip(); const r = b.getBoundingClientRect(); say('open', kind, r.x + r.width / 2, r.y + r.height / 2, ...popupSize(kind, c)); };
+$('#start').onclick = e => c.ownStart ? open('start', $('#start')) : say('keys', 'start');
+$('#search').onclick = () => say('keys', 'search');
+$('#view').onclick = () => say('keys', 'view');
+$('#lang').onclick = () => open('lang', $('#lang'));
+$('#tray').onclick = () => open('tray', $('#tray'));
+$('#quick').onclick = () => c.ownQuick ? open('quick', $('#quick')) : say('keys', 'quick');
+$('#clock').onclick = () => c.ownCal ? open('calendar', $('#clock')) : say('keys', 'notes');
+$('#quick').onwheel = e => { vol = Math.max(0, Math.min(100, vol - Math.sign(e.deltaY) * 2)); say('vol', vol); sound(); };
+document.oncontextmenu = e => { e.preventDefault(); hideTip(); say('menu', e.target.closest('.app')?.dataset.key || ''); };
+document.onmousedown = e => { if (e.button === 1) e.preventDefault(); };
+
+let vol = 0, mute = false;
+function sound() { $('#vol').innerHTML = vol < 0 || mute || !vol ? '&#xE74F;' : vol < 34 ? '&#xE993;' : vol < 67 ? '&#xE994;' : '&#xE995;'; $('#quick').dataset.tip = vol < 0 ? 'Звука нет' : `Громкость ${vol}%`; }
+const net = () => $('#net').innerHTML = navigator.onLine ? '&#xE774;' : '&#xF384;';
+addEventListener('online', net); addEventListener('offline', net); net();
+addEventListener('resize', () => { fit(); });
+
+hear(m => {
+  if (m.cfg !== undefined) { apply(m.cfg); drawApps(apps); }
+  if (m.apps) drawApps(m.apps);
+  if (m.v !== undefined) { vol = m.v; mute = m.mute; sound(); }
+  if (m.lang) { if ($('#lang').textContent !== m.lang) { $('#lang').textContent = m.lang; region(); } }
+  if (m.press === 'start') $('#start').click();
+});
+if (!host) { // Просмотр в обычном браузере.
+  apply({ ...JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}'), on: 1 }); $('#lang').textContent = 'РУС'; vol = 47; sound();
+  drawApps('Проводник Zen Steam Telegram Терминал Figma Discord'.split(' ').map((n, i) => ({ k: n, n, i: '', a: i === 1, f: i === 6, p: i < 2, t: i ? [n] : [] })));
+}
+say('ready');
+</script>

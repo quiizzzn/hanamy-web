@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Hanamy Web, пуск и окна</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+  body { font: 14px/1.4 var(--font); color: var(--text); display: flex; flex-direction: column; gap: 10px; padding: 8px; user-select: none; }
+  body[data-edge=bottom] { justify-content: flex-end; } body[data-edge=left], body[data-edge=right] { justify-content: center; }
+  .card { position: relative; border-radius: var(--panel-radius); overflow: hidden; display: flex; flex-direction: column; min-height: 0; isolation: isolate; animation: in .18s cubic-bezier(.2, .8, .3, 1); }
+  @keyframes in { from { opacity: 0; translate: 0 14px; } } [data-edge=top] .card { animation-name: down; } @keyframes down { from { opacity: 0; translate: 0 -14px; } }
+  .card::before, .card::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: var(--panel-alpha); }
+  .card::before { background: var(--bg); } .card::after { background: var(--veil); border-radius: inherit; box-shadow: inset 0 0 0 max(1px, var(--border)) var(--line); opacity: 1; }
+  .card > canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; opacity: .6; }
+  .card > .decor { position: absolute; right: 14px; top: -10px; pointer-events: none; opacity: .95; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .g { font: 17px/1 "Segoe Fluent Icons"; }
+  .scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--tile2) transparent; min-height: 0; }
+  h3 { margin: 0; font-size: 14px; font-weight: 600; } .soft { color: var(--soft); }
+  .link { padding: 5px 11px; border-radius: 8px; background: var(--tile); } .link:hover { background: var(--tile2); }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px 8px; }
+  .gone { display: none !important; }
+
+  #start { flex: 0 1 100%; }
+  #start input { margin: 18px 20px 8px; padding: 10px 16px; border-radius: 20px; border: 1px solid var(--tile2); background: var(--tile); color: inherit; font: inherit; outline: 0; user-select: text; } #start input::placeholder { color: var(--soft); } #start input:focus { border-color: var(--accent); }
+  #apps { flex: 1; padding: 0 14px 12px; }
+  .grid { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 2px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 11px 4px 9px; border-radius: 12px; min-width: 0; } .tile:hover, .tile.sel { background: var(--tile2); }
+  .tile img, .tile i { width: var(--start-icon); height: var(--start-icon); filter: var(--fx); } .tile i { display: grid; place-items: center; border-radius: 10px; background: var(--tile2); font-style: normal; font-weight: 600; }
+  .tile span { font-size: 12px; line-height: 1.25; text-align: center; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  #apps h3 { padding: 12px 8px 6px; }
+  #start footer { display: flex; align-items: center; gap: 4px; padding: 10px 16px; background: var(--tile); } #start footer b { flex: 1; font-weight: 600; padding-left: 4px; }
+  .round { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; } .round:hover { background: var(--tile2); }
+  #power { display: flex; } #power.ask { gap: 6px; align-items: center; }
+  #ctx { position: fixed; z-index: 5; background: #17132b; color: #fff; border-radius: 10px; padding: 5px; display: none; font-size: 13px; } #ctx button { display: block; width: 100%; text-align: left; padding: 7px 14px; border-radius: 7px; } #ctx button:hover { background: rgb(255 255 255 / .14); }
+
+  #notes { flex: 0 1 auto; } #notes .scroll { padding: 0 12px 12px; display: grid; gap: 7px; }
+  .note { background: var(--tile); border-radius: 12px; padding: 9px 12px; display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; cursor: default; } .note:hover { background: var(--tile2); }
+  .note small { color: var(--soft); } .note p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; } .note p:first-of-type { font-weight: 600; }
+  .note button { font: 11px/1 "Segoe Fluent Icons"; width: 20px; height: 20px; border-radius: 6px; } .note button:hover { background: var(--tile2); }
+  .empty { padding: 4px 6px 10px; color: var(--soft); }
+  #cal { flex: none; padding-bottom: 12px; } #days { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 14px; text-align: center; font-variant-numeric: tabular-nums; }
+  #days span { height: 38px; display: grid; place-items: center; border-radius: 50%; justify-self: center; width: 38px; } #days .wd { height: 28px; color: var(--soft); font-size: 12px; } #days .other { opacity: .45; } #days .now { background: var(--accent); color: var(--on-accent); font-weight: 700; } #days .off { color: var(--accent); } #days .now.off { color: var(--on-accent); }
+  #big { font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+  #media { flex: none; padding: 14px 18px; gap: 10px; } #media b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #media div { display: flex; justify-content: center; gap: 18px; }
+  #quick { flex: none; } #tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 18px 18px 6px; }
+  .q { display: grid; gap: 6px; justify-items: center; font-size: 12px; text-align: center; line-height: 1.25; padding: 0; } .q .g { width: 100%; height: 46px; display: grid; place-items: center; background: var(--tile); border-radius: 12px; } .q:hover .g { background: var(--tile2); } .q.on .g { background: var(--accent); color: var(--on-accent); }
+  #sound { display: flex; align-items: center; gap: 10px; padding: 10px 14px; } #sound input { flex: 1; min-width: 0; accent-color: var(--accent); } #sound output { width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
+  #quick footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: var(--tile); }
+
+  #tray { flex: none; } #icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; padding: 0 12px 14px; }
+  .ti { height: 46px; border-radius: 11px; display: grid; place-items: center; } .ti:hover { background: var(--tile2); } .ti img { width: 22px; height: 22px; }
+
+  #lang { flex: none; } #langs { display: grid; gap: 4px; padding: 0 12px 12px; }
+  .lg { display: grid; grid-template-columns: 46px 1fr; align-items: center; gap: 0 8px; padding: 9px 12px 9px 8px; border-radius: 11px; text-align: left; } .lg:hover { background: var(--tile2); } .lg b { grid-row: span 2; text-align: center; font-weight: 600; } .lg small { color: var(--soft); } .lg.on { background: var(--accent); color: var(--on-accent); text-shadow: none; } .lg.on small { color: inherit; }
+  #lang footer { padding: 8px 14px; background: var(--tile); }
+</style>
+<section class="card gone" id="start" data-for="start">
+  <input id="find" placeholder="Найти программу или сайт" spellcheck="false" autocomplete="off">
+  <div id="apps" class="scroll"></div>
+  <footer><b id="user"></b><button class="round g" data-do="settings" title="Настроить вид">&#xE790;</button><button class="round g" data-run="ms-settings:" title="Параметры Windows">&#xE713;</button><span id="power"></span></footer>
+</section>
+<section class="card gone" id="notes" data-for="calendar">
+  <div class="head"><h3>Уведомления</h3><button class="link" id="clear">Убрать все</button></div><div class="scroll" id="feed"></div>
+</section>
+<section class="card gone" id="cal" data-for="calendar">
+  <div class="head"><div><div id="big"></div><span class="soft" id="today"></span></div></div>
+  <div class="head"><h3 id="month"></h3><div><button class="round g" id="prev" title="Прошлый месяц" style="display:inline-grid">&#xE70E;</button><button class="round g" id="next" title="Следующий месяц" style="display:inline-grid">&#xE70D;</button></div></div>
+  <div id="days"></div>
+</section>
+<section class="card gone" id="media" data-for="quick"><span><b id="song"></b><span class="soft" id="artist"></span></span><div><button class="round g" data-media="prev" title="Назад">&#xE892;</button><button class="round g" data-media="play" id="play" title="Играть или пауза"></button><button class="round g" data-media="next" title="Дальше">&#xE893;</button></div></section>
+<section class="card gone" id="quick" data-for="quick">
+  <div id="tiles"></div>
+  <div id="sound"><button class="round g" id="mute" title="Выключить звук"></button><input type="range" id="level" min="0" max="100" aria-label="Громкость"><output id="pct"></output></div>
+  <footer><button class="link" data-run="ms-settings:sound">Настройки звука</button><button class="round g" data-run="ms-settings:" title="Параметры Windows">&#xE713;</button></footer>
+</section>
+<section class="card gone" id="tray" data-for="tray"><div class="head"><h3>Скрытые значки</h3></div><div id="icons"></div></section>
+<section class="card gone" id="lang" data-for="lang"><div class="head"><h3>Язык ввода</h3></div><div id="langs" class="scroll"></div><footer><button class="link" data-run="ms-settings:regionlanguage">Настройки языка</button></footer></section>
+<div id="ctx"></div>
+<script src="theme.js"></script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let c = full({}), kind = '', all = [], pins = null, wait = 0;
+const esc = s => s.replace(/[&<>"]/g, m => `&#${m.charCodeAt()};`);
+
+function apply(cfg) {
+  c = full(cfg); vars(c); document.body.dataset.edge = c.edge;
+  document.documentElement.style.setProperty('--cols', c.cols); document.documentElement.style.setProperty('--start-icon', c.startIcon + 'px');
+  $$('.card > canvas, .card > .decor').forEach(e => { e.fall?.set('none', 0); e.remove(); });
+  if (c.panelDecor) for (const s of $$('#start, #cal, #quick, #tray, #lang')) {
+    s.insertAdjacentHTML('beforeend', decorSvg(c.decor));
+    const cv = h('canvas'); s.append(cv); cv.fall = new Fall(cv);
+  }
+  if (kind) { zoom(); falls(true); }
+}
+const zoom = () => document.body.style.zoom = c[zoomKey(kind)] / 100;
+// Ctrl и колёсико меняют размер открытого окна.
+let saving = 0;
+addEventListener('wheel', e => {
+  if (!e.ctrlKey || !kind) return;
+  e.preventDefault(); e.stopPropagation();
+  const k = zoomKey(kind), v = Math.max(50, Math.min(130, c[k] - Math.sign(e.deltaY) * 5));
+  if (v === c[k]) return;
+  c[k] = v; zoom(); say('fit', ...popupSize(kind, c));
+  clearTimeout(saving); saving = setTimeout(() => say('save', place(c), JSON.stringify(c)), 400);
+}, { passive: false, capture: true });
+const falls = on => $$('.card > canvas').forEach(v => v.fall.set(on && v.parentElement.dataset.for === kind ? c.fall : 'none', Math.ceil(c.fallCount / 2)));
+
+// Окно появляется, когда страница уже нарисовала нужное.
+function show(k) {
+  kind = k; revealed = false; hideCtx();
+  $$('.card').forEach(s => s.classList.toggle('gone', s.dataset.for !== k));
+  if (!k) return falls(false);
+  zoom();
+  if (k === 'start') { $('#find').value = ''; power(); drawStart(); say('apps'); reveal(); $('#find').focus(); }
+  if (k === 'calendar') { shift = 0; drawCal(); say('notes'); reveal(); }
+  if (k === 'quick') { $('#media').classList.add('gone'); say('quick'); }
+  if (k === 'tray') say('tray');
+  if (k === 'lang') say('langs');
+}
+// Кадры у спрятанного окна не рисуются, поэтому ждём таймером.
+let revealed = false;
+const reveal = () => { revealed = true; setTimeout(() => { falls(true); say('shown'); }, 15); };
+
+// ---------------------------------------------------------------- «Пуск»
+const tile = a => `<button class="tile" data-key="${esc(a.k)}">${a.i ? `<img alt="" loading="lazy" src="${icon(a.i)}">` : `<i>${esc(a.n[0])}</i>`}<span>${esc(a.n)}</span></button>`;
+const FIRST = /^(параметры|настройки|калькулятор|paint|блокнот|проводник|discord|steam|telegram|zen|google chrome|firefox|терминал|фотографии( .*)?)$/i;
+function load() { try { pins = JSON.parse(localStorage.start); } catch { pins = null; } if (!pins && all.length) { pins = all.filter(a => FIRST.test(a.n)).slice(0, 12).map(a => a.k); localStorage.start = JSON.stringify(pins); } }
+function drawStart() {
+  load();
+  const q = $('#find').value.trim().toLowerCase(), box = $('#apps');
+  if (q) {
+    const hit = all.filter(a => a.n.toLowerCase().includes(q)).sort((a, b) => b.n.toLowerCase().startsWith(q) - a.n.toLowerCase().startsWith(q)).slice(0, 24);
+    box.innerHTML = (hit.length ? `<div class="grid">${hit.map(tile).join('')}</div>` : `<p class="empty">Такой программы нет</p>`) + `<button class="link" id="web" style="margin:12px 8px">Искать в интернете: ${esc($('#find').value.trim())}</button>`;
+    (box.querySelector('.tile') || $('#web')).classList.add('sel');
+    $('#web').onclick = () => say('find', $('#find').value.trim());
+    return;
+  }
+  const mine = (pins || []).map(k => all.find(a => a.k === k)).filter(Boolean);
+  const html = (mine.length ? `<h3>Закреплено</h3><div class="grid">${mine.map(tile).join('')}</div>` : '') + `<h3>Все программы</h3><div class="grid">${all.map(tile).join('')}</div>`;
+  box.innerHTML = all.length ? html : '<p class="empty">Собираю список программ…</p>';
+}
+$('#find').oninput = () => { drawStart(); $('#apps').scrollTop = 0; };
+$('#apps').onclick = e => { const t = e.target.closest('.tile'); if (t) say('launch', t.dataset.key); };
+$('#apps').oncontextmenu = e => {
+  const t = e.target.closest('.tile'); if (!t) return;
+  const k = t.dataset.key, on = pins?.includes(k), x = $('#ctx');
+  x.innerHTML = `<button>${on ? 'Открепить от «Пуска»' : 'Закрепить в «Пуске»'}</button><button>Закрепить на панели</button>`;
+  x.children[0].onclick = () => { pins = on ? pins.filter(p => p !== k) : [...(pins || []), k]; localStorage.start = JSON.stringify(pins); const y = $('#apps').scrollTop; drawStart(); $('#apps').scrollTop = y; hideCtx(); };
+  x.children[1].onclick = () => { say('pin', k); hideCtx(); };
+  x.style.display = 'block'; const z = c.zStart / 100; x.style.left = Math.min(e.clientX / z, innerWidth / z - x.offsetWidth - 8) + 'px'; x.style.top = Math.min(e.clientY / z, innerHeight / z - x.offsetHeight - 8) + 'px';
+};
+function hideCtx() { $('#ctx').style.display = 'none'; }
+const POWER = { lock: ['&#xE72E;', 'Заблокировать'], sleep: ['&#xE708;', 'Сон'], logout: ['&#xF3B1;', 'Выйти из учётной записи', 'Выйти?'], restart: ['&#xE777;', 'Перезагрузить', 'Перезагрузить?'], off: ['&#xE7E8;', 'Выключить', 'Выключить?'] };
+function power(ask) {
+  const p = $('#power'); p.className = ask ? 'ask' : '';
+  p.innerHTML = ask ? `<span>${POWER[ask][2]}</span><button class="link" data-power="${ask}!">Да</button><button class="link" data-power="">Нет</button>` : Object.entries(POWER).map(([k, v]) => `<button class="round g" data-power="${k}" title="${v[1]}">${v[0]}</button>`).join('');
+}
+$('#power').onclick = e => { const v = e.target.closest('[data-power]')?.dataset.power; if (v === undefined) return; if (!v) power(); else if (v.endsWith('!') || !POWER[v][2]) say('power', v.replace('!', '')); else power(v); };
+
+// ---------------------------------------------------------------- календарь и уведомления
+let shift = 0;
+function drawCal() {
+  const now = new Date(), m = new Date(now.getFullYear(), now.getMonth() + shift, 1), name = m.toLocaleDateString('ru', { month: 'long', year: 'numeric' }).replace(' г.', '');
+  $('#big').textContent = now.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' }); $('#today').textContent = now.toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#month').textContent = name[0].toUpperCase() + name.slice(1);
+  let html = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(d => `<span class="wd">${d}</span>`).join('');
+  const from = 1 - (m.getDay() + 6) % 7;
+  for (let i = 0; i < 42; i++) { const d = new Date(m.getFullYear(), m.getMonth(), from + i); html += `<span class="${d.getMonth() !== m.getMonth() ? 'other' : ''} ${i % 7 > 4 ? 'off' : ''} ${d.toDateString() === now.toDateString() ? 'now' : ''}">${d.getDate()}</span>`; }
+  $('#days').innerHTML = html;
+}
+$('#prev').onclick = () => { shift--; drawCal(); }; $('#next').onclick = () => { shift++; drawCal(); };
+$('#cal').onwheel = e => { shift += Math.sign(e.deltaY); drawCal(); };
+setInterval(() => { if (kind === 'calendar') drawCal(); }, 5000);
+const ago = t => { const m = (Date.now() - t) / 60000 | 0; return m < 1 ? 'сейчас' : m < 60 ? m + ' мин' : m < 1440 ? (m / 60 | 0) + ' ч' : new Date(t).toLocaleDateString('ru', { day: 'numeric', month: 'short' }); };
+function drawNotes(list) {
+  $('#clear').classList.toggle('gone', !list?.length);
+  $('#feed').innerHTML = !list ? '<p class="empty">Windows не разрешила читать уведомления. <button class="link" data-run="ms-settings:privacy-notifications">Разрешить</button></p>' : list.length ? list.map(n => `<div class="note" data-key="${esc(n.k)}" data-id="${n.id}"><small>${esc(n.app)}, ${ago(n.at)}</small><button title="Убрать">&#xE711;</button>${n.t.map(t => `<p>${esc(t)}</p>`).join('')}</div>`).join('') : '<p class="empty">Новых уведомлений нет</p>';
+}
+$('#feed').onclick = e => { const n = e.target.closest('.note'); if (!n) return; if (e.target.closest('button')) say('forget', n.dataset.id); else if (n.dataset.key) say('launch', n.dataset.key); };
+$('#clear').onclick = () => say('forget', 'all');
+
+// ---------------------------------------------------------------- быстрые настройки
+const TILES = [['wifi', '&#xE701;', 'Wi-Fi', 'radio'], ['bluetooth', '&#xE702;', 'Bluetooth', 'radio'], ['dark', '&#xE793;', 'Тёмная тема', 'dark'], ['project', '&#xEBC6;', 'Экраны', 'keys'], ['shot', '&#xE722;', 'Снимок экрана', 'keys'], ['ms-settings:nightlight', '&#xF08C;', 'Ночной свет', 'run'], ['ms-settings:quiethours', '&#xE708;', 'Не беспокоить', 'run'], ['ms-settings:network-status', '&#xE774;', 'Сеть', 'run'], ['ms-settings:easeofaccess', '&#xE776;', 'Спец. возможности', 'run']];
+let drag = false;
+function drawQuick(q) {
+  $('#tiles').innerHTML = TILES.filter(t => t[3] !== 'radio' || t[0] in q.radio).map(t => `<button class="q ${(t[3] === 'radio' ? q.radio[t[0]] : t[3] === 'dark' && q.dark) ? 'on' : ''}" data-t="${t[0]}" data-w="${t[3]}"><span class="g">${t[1]}</span>${t[2]}</button>`).join('');
+  $('#media').classList.toggle('gone', !q.media?.t || kind !== 'quick');
+  if (q.media) { $('#song').textContent = q.media.t; $('#artist').textContent = q.media.a; $('#play').innerHTML = q.media.on ? '&#xE769;' : '&#xE768;'; }
+  $('#sound').classList.toggle('gone', q.v < 0);
+  if (!drag) $('#level').value = q.v; $('#pct').value = q.v; $('#mute').innerHTML = q.mute || !q.v ? '&#xE74F;' : '&#xE995;';
+}
+$('#tiles').onclick = e => { const t = e.target.closest('.q'); if (!t) return; const { t: what, w } = t.dataset; w === 'run' ? say('launch', what) : say(w, what); };
+$('#level').oninput = e => { drag = true; $('#pct').value = e.target.value; const now = Date.now(); clearTimeout(wait); wait = setTimeout(() => say('vol', e.target.value), 30); };
+$('#level').onchange = () => drag = false; $('#mute').onclick = () => say('mute');
+
+// ---------------------------------------------------------------- трей
+function drawTray(list) {
+  const key = JSON.stringify(list); if (key === drawTray.key) return; drawTray.key = key;
+  $('#icons').innerHTML = list.length ? list.map((t, i) => `<button class="ti" data-n="${i}" title="${esc(t.n)}">${t.i ? `<img alt="" src="${icon(t.i)}?${Date.now() / 60000 | 0}">` : `<b>${esc(t.n[0] || '?')}</b>`}</button>`).join('') : '<p class="empty" style="grid-column:1/-1">Скрытых значков нет</p>';
+}
+const one = s => s.replace(/\s+/g, ' ');
+$('#icons').onclick = e => { const t = e.target.closest('.ti'); if (t) say('trayclick', t.dataset.n, 'left', one(t.title)); };
+$('#icons').oncontextmenu = e => { const t = e.target.closest('.ti'); if (t) say('trayclick', t.dataset.n, 'right', one(t.title)); };
+
+// ---------------------------------------------------------------- язык
+function drawLangs(list) {
+  $('#langs').innerHTML = list.map(l => `<button class="lg ${l.on ? 'on' : ''}" data-id="${l.id}"><b>${esc(l.s)}</b><span>${esc(l.n)}</span><small>${esc(l.l)}</small></button>`).join('');
+}
+$('#langs').onclick = e => { const b = e.target.closest('.lg'); if (b) say('setlang', b.dataset.id); };
+
+// ---------------------------------------------------------------- общее
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-run],[data-do],[data-media]');
+  if (t?.dataset.run) say('launch', t.dataset.run); else if (t?.dataset.do) say(t.dataset.do); else if (t?.dataset.media) say('media', t.dataset.media);
+  if (!e.target.closest('#ctx')) hideCtx();
+  if (e.target === document.body || e.target === document.documentElement) say('close');
+});
+document.oncontextmenu = e => e.preventDefault();
+document.onkeydown = e => {
+  if (e.key === 'Escape') { if (kind === 'start' && $('#find').value) { $('#find').value = ''; drawStart(); } else say('close'); return; }
+  if (kind !== 'start') return;
+  const ts = $$('#apps .tile'), at = ts.findIndex(t => t.classList.contains('sel')), step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: c.cols, ArrowUp: -c.cols }[e.key];
+  if (e.key === 'Enter') { e.preventDefault(); const s = $('#apps .sel'); s?.click(); }
+  else if (step && (Math.abs(step) > 1 || at >= 0) && ts.length) { e.preventDefault(); ts[at]?.classList.remove('sel'); const n = ts[Math.max(0, Math.min(ts.length - 1, at < 0 ? 0 : at + step))]; n.classList.add('sel'); n.scrollIntoView({ block: 'nearest' }); }
+  else if (e.key.length === 1 && document.activeElement !== $('#find')) $('#find').focus();
+};
+hear(m => {
+  if (m.cfg !== undefined) apply(m.cfg);
+  if (m.user) $('#user').textContent = m.user;
+  if (m.open !== undefined) show(m.open);
+  if (m.all) { const key = JSON.stringify(m.all); if (key !== show.apps) { show.apps = key; all = m.all; if (kind === 'start') drawStart(); } }
+  if (m.notes !== undefined) drawNotes(m.notes);
+  if (m.quick) { drawQuick(m.quick); if (kind === 'quick') reveal(); }
+  if (m.langs) { drawLangs(m.langs); if (kind === 'lang') { reveal(); $('#langs .on')?.focus(); } }
+  if (m.tray) { drawTray(m.tray); if (kind === 'tray' && !revealed) reveal(); }
+});
+if (!host) { // Просмотр в обычном браузере.
+  const [k, cfg] = decodeURIComponent(location.hash.slice(1)).split('|'); apply(JSON.parse(cfg || '{}')); $('#user').textContent = 'Имя';
+  all = 'Adobe Express|Battle.net|Discord|Figma|Inno Setup|Microsoft Store|Paint|Steam|Telegram|Visual Studio Code|Zen|Блокнот|Калькулятор|Параметры|Проводник|Терминал|Фотографии'.split('|').map(n => ({ k: n, n, i: '' }));
+  show(k || 'start'); drawNotes([{ id: 1, app: 'Discord', k: 'd', at: Date.now() - 3e6, t: ['Discord', 'Приложение Discord всё ещё запущено.'] }]);
+  drawQuick({ v: 47, mute: false, dark: true, radio: { bluetooth: true }, media: { t: 'Название песни', a: 'Исполнитель', on: true } }); drawLangs([{ id: 1, s: 'РУС', n: 'Русский (Россия)', l: 'Русская', on: true }, { id: 2, s: 'ENG', n: 'Английский (США)', l: 'США' }]); drawTray(['Steam', 'Discord', 'Happ', 'Figma'].map(n => ({ n, i: '' })));
+}
+say('ready'); say('apps');
+</script>

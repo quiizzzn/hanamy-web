@@ -23,7 +23,7 @@ const TEXT: u32 = 0xFFF2_F2F2;
 const MUTED: u32 = 0xFF9A_9AA0;
 const OUTLINE: u32 = 0xFFE8_E8EA;
 const CLOSE_BG: u32 = 0xFFC4_2B1C;
-const PARGB32: i32 = 0x000E_200B;
+pub const PARGB32: i32 = 0x000E_200B;
 const TIMER_FADE: usize = 1;
 
 pub enum Action {
@@ -109,11 +109,11 @@ impl Drop for Image {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Card {
-    x: f32,
-    y: f32,
-    w: f32,
-    h: f32,
+pub struct Card {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
 }
 
 impl Card {
@@ -169,11 +169,11 @@ fn layout(n: usize, w: f32, h: f32, s: f32) -> (usize, Vec<Card>) {
 }
 
 /// Холст в памяти, живёт, пока обзор открыт.
-struct Canvas {
-    dc: HDC,
+pub struct Canvas {
+    pub dc: HDC,
     bmp: HBITMAP,
     old: HGDIOBJ,
-    bits: *mut c_void,
+    pub bits: *mut c_void,
 }
 
 impl Drop for Canvas {
@@ -331,7 +331,7 @@ fn hit(lp: LPARAM) -> Option<(usize, bool)> {
 
 // ---------------------------------------------------------------- рисование
 
-unsafe fn new_canvas(w: i32, h: i32) -> Option<Canvas> {
+pub unsafe fn new_canvas(w: i32, h: i32) -> Option<Canvas> {
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -497,7 +497,7 @@ unsafe fn draw(s: &State, only: &[usize], clear: bool) {
 }
 
 /// Радиусы по порядку: левый верхний, правый верхний, правый нижний, левый нижний.
-unsafe fn rounded(c: &Card, r: [f32; 4]) -> *mut gp::GpPath {
+pub unsafe fn rounded(c: &Card, r: [f32; 4]) -> *mut gp::GpPath {
     let mut path = std::ptr::null_mut();
     gp::GdipCreatePath(gp::FillModeAlternate, &mut path);
     // Нулевую дугу GDI+ не принимает, поэтому прямой угол рисуем почти нулевой.
@@ -511,7 +511,7 @@ unsafe fn rounded(c: &Card, r: [f32; 4]) -> *mut gp::GpPath {
     path
 }
 
-unsafe fn fill(g: *mut gp::GpGraphics, c: &Card, r: [f32; 4], color: u32) {
+pub unsafe fn fill(g: *mut gp::GpGraphics, c: &Card, r: [f32; 4], color: u32) {
     let path = rounded(c, r);
     let mut brush: *mut gp::GpSolidFill = std::ptr::null_mut();
     gp::GdipCreateSolidFill(color, &mut brush);

@@ -47,9 +47,9 @@ impl Desktop {
         Ok(Self { progman, parent, defview, list, top })
     }
 
-    /// Ставит окно на место обоев: рабочая область основного монитора, под ярлыками.
+    /// Ставит окно на место обоев: весь основной монитор, под ярлыками.
     pub unsafe fn place(&self, host: HWND) {
-        let r = work_area();
+        let r = crate::tray::monitor();
         let mut p = [POINT { x: r.left, y: r.top }];
         MapWindowPoints(None, Some(self.parent), &mut p);
         let after = if self.parent == self.progman { self.defview } else { HWND_TOP };
@@ -74,6 +74,12 @@ impl Desktop {
         let h = WindowFromPoint(pt);
         h == self.list || h == self.defview || h == self.progman || h == self.parent
     }
+}
+
+/// Место для страниц внутри окна размером с монитор: всё, кроме панели.
+pub unsafe fn page_area() -> RECT {
+    let (m, w) = (crate::tray::monitor(), work_area());
+    RECT { left: w.left - m.left, top: w.top - m.top, right: w.right - m.left, bottom: w.bottom - m.top }
 }
 
 /// Основной монитор без панели задач.

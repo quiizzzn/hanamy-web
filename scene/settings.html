@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Hanamy Web, оформление</title>
+<style>
+  :root { color-scheme: dark; --ui: #1d1a33; --card: #272343; --rule: #3b3560; --ink: #f5f1fb; --dim: #b9b1d6; --pink: #ff8fba; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ui); color: var(--ink); font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", sans-serif; user-select: none; display: grid; grid-template: auto 1fr auto / 190px 1fr; }
+  header { grid-column: 1 / -1; padding: 18px 28px; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: linear-gradient(90deg, #1d1a33 25%, rgb(29 26 51 / .35)), url(wallpaper.jpg) 50% 14% / cover; }
+  h1 { margin: 0; font: 600 25px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  header label { display: flex; align-items: center; gap: 12px; background: var(--ui); padding: 9px 16px; border-radius: 12px; }
+  nav { padding: 14px 10px; display: flex; flex-direction: column; gap: 3px; border-right: 1px solid var(--rule); }
+  nav button { border: 0; background: none; color: var(--dim); font: inherit; text-align: left; padding: 9px 16px; border-radius: 9px; cursor: pointer; }
+  nav button:hover { color: var(--ink); } nav button[aria-selected=true] { background: var(--card); color: var(--ink); font-weight: 600; }
+  main { overflow-y: auto; padding: 6px 28px 24px; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+  section { display: none; max-width: 820px; } section.on { display: block; } body.off section.on:not(#win, #themes, #scene, #load) { opacity: .45; }
+  h2 { margin: 22px 0 10px; font-size: 16px; font-weight: 600; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
+  .theme { padding: 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: inherit; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+  .theme:hover { border-color: #6a5f9d; } .theme[aria-pressed=true] { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+  .theme > span { display: block; padding: 8px 13px 10px; }
+  .mini { height: 76px; padding: 0 10px 8px; display: flex; align-items: flex-end; background: linear-gradient(#6d69c9, #d59bd8); }
+  .mini i { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; width: 100%; font-style: normal; }
+  .mini i::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--b); opacity: var(--o); } .mini i > * { position: relative; }
+  .mini svg:not(.decor) { width: 18px; height: 18px; } .mini b { width: 14px; height: 14px; border-radius: 4px; } .mini small { font-size: 11px; margin-left: 6px; }
+  .mini i > .decor { position: absolute; left: 2px; top: -16px; width: 50px; height: 24px; }
+  .group { background: var(--card); border-radius: 14px; padding: 4px 18px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 50px; padding: 7px 0; } .row + .row { border-top: 1px solid var(--rule); } .row[hidden] { display: none; }
+  .row small { display: block; color: var(--dim); font-size: 13px; }
+  .seg { display: flex; flex-wrap: wrap; justify-content: flex-end; background: var(--ui); border-radius: 9px; padding: 3px; }
+  .seg button { border: 0; background: none; color: var(--dim); font: inherit; font-size: 14px; padding: 5px 11px; border-radius: 7px; cursor: pointer; } .seg button:hover { color: var(--ink); } .seg button[aria-pressed=true] { background: var(--pink); color: #3a1028; font-weight: 600; }
+  .seg.pics button { padding: 5px 8px; display: grid; place-items: center; } .seg.pics svg { width: 24px; height: 24px; }
+  .range { display: flex; align-items: center; gap: 12px; flex: 0 0 250px; } input[type=range] { flex: 1; min-width: 0; accent-color: var(--pink); } output { width: 48px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+  input[type=color] { width: 46px; height: 30px; padding: 0; border: 1px solid var(--rule); border-radius: 8px; background: none; cursor: pointer; } input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; } input[type=color]::-webkit-color-swatch { border: 0; border-radius: 5px; }
+  input[type=checkbox] { appearance: none; flex: none; width: 42px; height: 24px; margin: 0; border-radius: 12px; background: #4a4372; position: relative; cursor: pointer; transition: background .15s; } input[type=checkbox]::after { content: ""; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; } input[type=checkbox]:checked { background: var(--pink); } input[type=checkbox]:checked::after { transform: translateX(18px); }
+  .btn { border: 1px solid var(--rule); background: var(--ui); color: var(--ink); font: inherit; padding: 7px 15px; border-radius: 9px; cursor: pointer; } .btn:hover { border-color: #6a5f9d; }
+  .backs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 16px 0 10px; }
+  .back { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; padding: 0; background: var(--card); color: var(--dim); font: inherit; cursor: pointer; } .back:hover { border-color: #6a5f9d; } .back[aria-pressed=true] { border-color: var(--pink); box-shadow: 0 0 0 1px var(--pink); }
+  .back img { width: 100%; height: 100%; object-fit: cover; display: block; } .back.add { border-style: dashed; }
+  .wrap { position: relative; display: grid; } .wrap .del { position: absolute; right: 7px; top: 7px; width: 26px; height: 26px; border: 0; border-radius: 8px; background: rgb(20 16 40 / .8); color: #fff; font: 11px/1 "Segoe Fluent Icons"; cursor: pointer; opacity: 0; } .wrap:hover .del, .del:focus-visible { opacity: 1; }
+  .hint { color: var(--dim); margin: 0; } body.drop main { outline: 2px dashed var(--pink); outline-offset: -8px; }
+  .load { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 14px; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .load th { font-weight: 400; color: var(--dim); font-size: 13px; text-align: right; padding: 10px 18px; } .load th:first-child { text-align: left; }
+  .load td { padding: 9px 18px; border-top: 1px solid var(--rule); text-align: right; width: 110px; white-space: nowrap; } .load td:first-child { text-align: left; width: auto; } .load td i { display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: var(--pink); } .load tfoot td { font-weight: 600; } .load + .hint { margin-top: 12px; font-size: 13px; }
+  footer { grid-column: 1 / -1; padding: 11px 28px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; gap: 20px; color: var(--dim); }
+  :focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+</style>
+<header><h1>Оформление</h1><label><span>Своя панель вместо панели Windows</span><input type="checkbox" id="power"></label></header>
+<nav></nav>
+<main></main>
+<footer><span>Изменения видны сразу</span><button class="btn" id="reset">Вернуть как было</button></footer>
+<script src="theme.js"></script>
+<script>
+// Строка настройки: [вид, подпись, ключ, данные, условие, пояснение]
+const seg = (t, k, o, i, n) => ['seg', t, k, o, i, n], num = (t, k, a, b, u, i, n) => ['num', t, k, [a, b, u], i, n], bool = (t, k, i, n) => ['bool', t, k, 0, i, n], col = (t, k, i) => ['col', t, k, 0, i];
+const two = c => ['gradient', 'winter', 'autumn', 'space', 'waves', 'forest', 'city', 'aurora'].includes(c.fill);
+const PAGES = {
+  themes: ['Темы'],
+  scene: ['Обои', {
+    'На рабочем столе': [seg('Что летит', 'sceneFall', { none: 'Ничего', petals: 'Лепестки', snow: 'Снег', leaves: 'Листья', stars: 'Звёзды', hearts: 'Сердца', rain: 'Дождь', bubbles: 'Пузыри', fireflies: 'Светлячки' }), num('Количество', 'sceneCount', 5, 200, '', c => c.sceneFall !== 'none' && (c.scene || c.sceneFall !== 'petals')), bool('Часы по центру', 'sceneClock'), num('Затемнение', 'sceneDim', 0, 80, '%')],
+  }],
+  panel: ['Панель', {
+    'Место': [seg('Сторона экрана', 'edge', { bottom: 'Внизу', top: 'Вверху', left: 'Слева', right: 'Справа' }), seg('Форма', 'shape', { islands: 'Острова', dock: 'Док', bar: 'Полоса', flat: 'Во всю ширину' }), seg('Значки', 'align', { center: 'По центру', start: 'С начала' }, c => c.shape !== 'dock'), bool('Прятать, когда не нужна', 'hide', 0, 'Появится, если подвести курсор к краю экрана')],
+    'Размеры': [num('Отступ от края экрана', 'margin', 0, 24, ' px'), num('Поля вокруг значков', 'pad', 2, 20, ' px'), num('Скругление', 'radius', 0, 40, ' px', c => c.shape !== 'flat')],
+    'Что показывать': [bool('Поиск', 'search'), bool('Кнопка «Все окна»', 'view'), bool('Скрытые значки', 'tray'), bool('Язык', 'lang'), bool('Сеть и звук', 'sound'), bool('Дата под часами', 'date'), bool('Секунды', 'seconds')],
+  }],
+  back: ['Фон и рамка', {
+    'Фон': [seg('Рисунок', 'fill', { color: 'Цвет', gradient: 'Градиент', sakura: 'Сакура', winter: 'Зима', autumn: 'Осень', space: 'Космос', waves: 'Волны', forest: 'Лес', city: 'Город', aurora: 'Сияние', image: 'Своя картинка' }), ['pick', 'Картинка', 'image', 0, c => c.fill === 'image'], col('Цвет', 'c1', c => c.fill === 'color' || two(c)), col('Второй цвет', 'c2', two), num('Поворот градиента', 'angle', 0, 360, '°', c => c.fill === 'gradient'), num('Плотность фона', 'alpha', 0, 100, '%', 0, 'Значки от неё не бледнеют')],
+    'Рамка': [num('Толщина', 'border', 0, 5, ' px'), col('Цвет рамки и акцентов', 'borderColor'), bool('Неоновое свечение', 'glow', c => c.border > 0)],
+    'Текст': [col('Цвет текста', 'text'), seg('Шрифт', 'font', { system: 'Обычный', round: 'Мягкий', mono: 'Моно', serif: 'С засечками', script: 'Рукописный', wide: 'Чёткий' })],
+  }],
+  icons: ['Значки', {
+    'Вид': [num('Размер', 'size', 18, 64, ' px'), num('Расстояние', 'gap', 0, 24, ' px'), num('Непрозрачность', 'iconAlpha', 20, 100, '%'), seg('Обработка', 'fx', { none: 'Как есть', gray: 'Серые', tint: 'Подкрасить', mono: 'Один цвет' }), col('Цвет значков', 'tint', c => c.fx === 'tint' || c.fx === 'mono'), seg('Подложка', 'plate', { none: 'Нет', circle: 'Круг', square: 'Плитка' }), col('Цвет подложки', 'plateColor', c => c.plate !== 'none')],
+    'Поведение': [seg('При наведении', 'hover', { none: 'Ничего', zoom: 'Растёт', jump: 'Прыгает', tilt: 'Качается', glow: 'Светится' }), seg('Отметка открытого окна', 'dot', { none: 'Нет', line: 'Чёрточка', dot: 'Точка', bar: 'Полоска', ring: 'Рамка' }), col('Цвет отметки', 'dotColor', c => c.dot !== 'none')],
+    'Кнопка «Пуск»': [['start', 'Значок', 'start']],
+  }, 'Свой значок для программы: правая кнопка по нему на панели, «Сменить значок».'],
+  decor: ['Украшения', {
+    'На углах панели': [seg('Украшение', 'decor', { none: 'Нет', sakura: 'Сакура', snow: 'Снег', leaves: 'Листья', stars: 'Звёзды', hearts: 'Сердца', cat: 'Котики', lights: 'Гирлянда' }, 0, 'Видны, когда панель внизу')],
+    'В движении': [seg('Что летит', 'fall', { none: 'Ничего', petals: 'Лепестки', snow: 'Снег', leaves: 'Листья', stars: 'Звёзды', hearts: 'Сердца', rain: 'Дождь', bubbles: 'Пузыри', fireflies: 'Светлячки' }), num('Количество', 'fallCount', 5, 120, '', c => c.fall !== 'none')],
+  }],
+  wins: ['Пуск и окна', {
+    'Свои окна': [bool('Свой «Пуск»', 'ownStart'), bool('Открывать его клавишей Win', 'winkey', c => +c.ownStart), bool('Свой календарь и уведомления', 'ownCal'), bool('Свои быстрые настройки', 'ownQuick')],
+    'Размер окон': [num('«Пуск»', 'zStart', 50, 130, '%'), num('Календарь и уведомления', 'zCalendar', 50, 130, '%'), num('Быстрые настройки', 'zQuick', 50, 130, '%'), num('Скрытые значки', 'zTray', 50, 130, '%'), num('Язык', 'zLang', 50, 130, '%', 0, 'Ещё быстрее: Ctrl и колёсико мыши прямо над открытым окном')],
+    'Вид окон': [num('Плотность', 'panelAlpha', 30, 100, '%'), num('Затемнение фона', 'panelDim', 0, 95, '%', 0, 'Чтобы текст читался на ярком рисунке'), num('Скругление', 'panelRadius', 0, 40, ' px'), bool('Украшения и частицы', 'panelDecor')],
+    '«Пуск»': [num('Высота', 'startH', 400, 1000, ' px'), num('Столбцов', 'cols', 4, 10, ''), num('Размер значков', 'startIcon', 24, 64, ' px')],
+  }],
+  win: ['Панель Windows', {
+    'Работают, когда своя панель выключена': [seg('Значки', 'w.align', { 0: 'Слева', 1: 'По центру' }), seg('Размер', 'w.size', { 1: 'Обычный', 0: 'Маленький' }), seg('Поиск', 'w.search', { 0: 'Нет', 1: 'Значок', 2: 'Поле' }), seg('Подписи окон', 'w.combine', { 0: 'Нет', 2: 'Показывать' }), bool('Кнопка «Представление задач»', 'w.taskview'), bool('Секунды в часах', 'w.seconds'), bool('Прятать панель, когда не нужна', 'w.hide')],
+  }],
+  load: ['Нагрузка'],
+};
+let c = full({}), w = {}, timer = 0;
+const nav = document.querySelector('nav'), main = document.querySelector('main'), rows = [], get = k => k.startsWith('w.') ? w[k] : c[k];
+
+function change(k, v) {
+  if (k.startsWith('w.')) { w[k] = v; say('win', k.slice(2), v); } else { c[k] = v; save(); }
+  show();
+}
+// Ползунок шлёт десятки значений в секунду, сохраняем не чаще нужного.
+function save() { if (timer) return; timer = setTimeout(() => { timer = 0; say('save', place(c), JSON.stringify(c)); }, 60); }
+
+function control([type, title, key, data, when, note]) {
+  const row = h(['seg', 'start', 'pick'].includes(type) ? 'div' : 'label', 'row', `<span>${title}${note ? `<small>${note}</small>` : ''}</span>`);
+  let draw;
+  if (type === 'seg' || type === 'start') {
+    const s = h('div', type === 'start' ? 'seg pics' : 'seg');
+    for (const k of type === 'start' ? Object.keys(START) : Object.keys(data)) { const b = h('button', '', type === 'start' ? startSvg(k) : data[k]); b.dataset.v = k; b.onclick = () => change(key, k); s.append(b); }
+    row.append(s); draw = v => { for (const b of s.children) b.setAttribute('aria-pressed', b.dataset.v === String(v)); };
+  } else if (type === 'num') {
+    const s = h('span', 'range', `<input type="range" min="${data[0]}" max="${data[1]}"><output></output>`); row.append(s);
+    s.firstChild.oninput = e => change(key, +e.target.value); draw = v => { s.firstChild.value = v; s.lastChild.value = v + data[2]; };
+  } else if (type === 'bool') { const i = h('input'); i.type = 'checkbox'; i.onchange = () => change(key, +i.checked); row.append(i); draw = v => i.checked = +v; }
+  else if (type === 'col') { const i = h('input'); i.type = 'color'; i.oninput = () => change(key, i.value); row.append(i); draw = v => i.value = v; }
+  else { const b = h('button', 'btn'); b.onclick = () => say('pick'); row.append(b); draw = v => b.textContent = v ? 'Заменить' : 'Выбрать файл'; }
+  rows.push(() => { draw(get(key)); if (when) row.hidden = !when(c); });
+  return row;
+}
+for (const [id, [title, groups, note]] of Object.entries(PAGES)) {
+  const b = h('button', '', title), s = h('section'); s.id = id; nav.append(b); main.append(s);
+  b.onclick = () => { for (const n of nav.children) n.setAttribute('aria-selected', n === b); document.querySelectorAll('section').forEach(x => x.classList.toggle('on', x === s)); main.scrollTop = 0; };
+  for (const [name, list] of Object.entries(groups || {})) { const g = h('div', 'group'); list.forEach(r => g.append(control(r))); s.append(h('h2', '', name), g); }
+  if (note) s.append(h('p', '', `<small style="color:var(--dim)">${note}</small>`));
+}
+const box = h('div', 'themes'); document.querySelector('#themes').append(box);
+for (const [name, t] of THEMES) {
+  const x = full(t), b = h('button', 'theme', `<div class="mini"><i>${decorSvg(x.decor)}${startSvg(x.start)}${['#5cb8ff', '#ffd35c', '#8fe0a0'].map(q => `<b style="background:${x.fx === 'gray' ? '#a9a9b2' : x.fx === 'tint' ? x.tint : q}"></b>`).join('')}<small>12:30</small></i></div><span>${name}</span>`), i = b.querySelector('i');
+  i.style.cssText = `border-radius:${Math.min(15, x.radius)}px;border:${Math.min(2, x.border)}px solid ${x.borderColor};color:${x.text};${x.glow ? `box-shadow:0 0 9px ${x.borderColor};` : ''}`;
+  i.style.fontFamily = FONTS[x.font]; i.style.setProperty('--b', background(x)); i.style.setProperty('--o', x.alpha / 100);
+  b.onclick = () => { Object.assign(c, t, { on: 1 }); save(); show(); };
+  box.append(b); rows.push(() => b.setAttribute('aria-pressed', Object.entries(t).every(([k, v]) => String(c[k]) === String(v))));
+}
+// ---------------------------------------------------------------- обои
+let backs = [];
+const gallery = h('div', 'backs'), files = h('input'); files.type = 'file'; files.accept = 'image/*'; files.multiple = true; files.onchange = () => { addAll(files.files); files.value = ''; };
+const hint = h('p', 'hint'), HINT = 'С Pinterest: правая кнопка по картинке, «Копировать изображение», потом здесь Ctrl+V. Файлы можно просто перетащить сюда.';
+hint.textContent = HINT; document.querySelector('#scene').prepend(gallery, hint);
+function drawBacks() {
+  gallery.replaceChildren(...['', ...backs].map(n => {
+    const w = h('div', 'wrap', `<button class="back" aria-pressed="${c.scene === n}" aria-label="${n ? 'Своя картинка' : 'Сакура'}"><img alt="" src="${n ? 'https://backs.example/' + n : 'wallpaper.jpg'}"></button>`);
+    w.firstChild.onclick = () => change('scene', n);
+    if (n) { const d = h('button', 'del', '&#xE711;'); d.title = 'Убрать картинку'; d.onclick = () => { if (c.scene === n) { c.scene = ''; say('save', place(c), JSON.stringify(c)); } say('delback', n); }; w.append(d); }
+    return w;
+  }), Object.assign(h('button', 'back add', 'Добавить картинки'), { onclick: () => files.click() }));
+}
+// Любой формат превращаем в JPEG не больше 4K: его понимают и страница, и обои Windows.
+async function addAll(list) {
+  for (const f of [...list].filter(f => f.type.startsWith('image/'))) {
+    try {
+      const b = await createImageBitmap(f), k = Math.min(1, 3840 / b.width, 2400 / b.height), cv = h('canvas');
+      cv.width = b.width * k; cv.height = b.height * k;
+      const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(b, 0, 0, cv.width, cv.height);
+      say('addback', cv.toDataURL('image/jpeg', .93).split(',')[1]);
+      hint.textContent = b.width < 1600 ? `Картинка маленькая (${b.width} на ${b.height}), на весь экран будет мутной. На Pinterest сначала откройте её целиком.` : HINT;
+    } catch { hint.textContent = 'Эту картинку открыть не получилось.'; }
+  }
+}
+addEventListener('paste', e => { const l = [...e.clipboardData.files]; if (l.length) { openPage('scene'); addAll(l); } else if (e.clipboardData.getData('text')) hint.textContent = 'В буфере ссылка, а не картинка. Нужен пункт «Копировать изображение».'; });
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openPage('scene'); addAll(e.dataTransfer.files); });
+const openPage = id => nav.children[Object.keys(PAGES).indexOf(id)].click();
+rows.push(() => [...gallery.querySelectorAll('.back:not(.add)')].forEach((b, i) => b.setAttribute('aria-pressed', c.scene === ['', ...backs][i])));
+drawBacks();
+
+// ---------------------------------------------------------------- нагрузка
+const loadPage = document.querySelector('#load'), table = h('table', 'load'), about = h('p', 'hint');
+about.textContent = 'Считается так же, как в диспетчере задач: процент от всего процессора и память, занятая только этой частью. Пока это окно открыто, оно тоже немного нагружает компьютер.';
+loadPage.append(h('h2', '', 'Что сколько занимает'), table, about);
+const askLoad = () => { if (loadPage.classList.contains('on') && !document.hidden) say('load'); };
+setInterval(askLoad, 1500); nav.addEventListener('click', askLoad);
+function drawLoad(list) {
+  const sum = k => list.reduce((n, r) => n + r[k], 0), cpu = v => v.toLocaleString('ru', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%', mem = v => v.toLocaleString('ru', { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' МБ', top = Math.max(...list.map(r => r.mem), 1);
+  table.innerHTML = '<thead><tr><th>Часть</th><th>Процессор</th><th>Память</th></tr></thead><tbody></tbody><tfoot></tfoot>';
+  for (const r of [...list].sort((a, b) => b.mem - a.mem)) { const tr = h('tr', '', `<td><span></span><i style="width:${r.mem / top * 100}%"></i></td><td>${cpu(r.cpu)}</td><td>${mem(r.mem)}</td>`); tr.querySelector('span').textContent = r.n; table.tBodies[0].append(tr); }
+  table.tFoot.innerHTML = `<tr><td>Всего</td><td>${cpu(sum('cpu'))}</td><td>${mem(sum('mem'))}</td></tr>`;
+}
+
+const power = document.querySelector('#power'); power.onchange = () => change('on', +power.checked);
+function show() { rows.forEach(f => f()); power.checked = +c.on; document.body.classList.toggle('off', !+c.on); }
+document.querySelector('#reset').onclick = () => { c = full({}); save(); say('reset'); show(); };
+hear(m => { if (m.cfg !== undefined && !timer) c = full(m.cfg); if (m.load) return drawLoad(m.load); if (m.w) w = m.w; if (m.backs && m.backs.join() !== backs.join()) { backs = m.backs; drawBacks(); } if (m.added) { c.scene = m.added; save(); } if (m.image) { c.image = m.image; c.fill = 'image'; save(); } show(); });
+if (!host) { drawLoad([['Программа Hanamy Web', .1, 7], ['Панель', .6, 29.8], ['Фон рабочего стола', .4, 27.4], ['Движок: отрисовка', .6, 49.9], ['Вкладка: youtube.com', 2.4, 212]].map(([n, cpu, mem], id) => ({ id, n, cpu, mem }))); w = { 'w.align': 1, 'w.size': 1, 'w.search': 2, 'w.combine': 0, 'w.taskview': 1 }; c.on = 1; }
+(nav.children[Object.keys(PAGES).indexOf(location.hash.slice(1))] || nav.firstChild).click(); show();
+// Размеры могли поменять колёсиком в самих окнах.
+addEventListener('focus', () => say('ready'));
+say('ready');
+</script>
